@@ -1153,7 +1153,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
 <!-- ═══ JAVASCRIPT ═══ -->
 <script>
-var MAKE_WEBHOOK        = 'https://hook.eu2.make.com/ijz3u5nrgxqi79eytwpd9l9kiznhvlbn';
 var SUPABASE_URL        = 'https://wmegoygrancfwxagqskh.supabase.co';
 var SUPABASE_ANON_KEY   = 'sb_publishable_UHQNxVCjHJnFjssYwTiwcQ_3FYovX8I';
 var SURVEY_NICHE        = 'solar';
@@ -1244,7 +1243,7 @@ function fv(id, test) {
 }
 
 /* ── SUBMIT ── */
-/* ══ SUBMIT - triple dispatch (submit-lead + Make webhook + direct Supabase insert) ══ */
+/* ══ SUBMIT - dual dispatch (submit-lead + direct Supabase insert) ══ */
 window.submitForm = async function() {
   var ok = true;
   ok = fv('firstName', function(v){ return v.length > 1; }) && ok;
@@ -1299,12 +1298,6 @@ window.submitForm = async function() {
         },
         body: JSON.stringify(leadPayload)
       }).catch(function(e) { console.warn('submit-lead error:', e); }),
-
-      fetch(MAKE_WEBHOOK, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify(leadPayload)
-      }).catch(function(e) { console.warn('Make webhook error:', e); }),
 
       fetch(SUPABASE_URL + '/rest/v1/leads', {
         method:  'POST',

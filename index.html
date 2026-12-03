@@ -1083,7 +1083,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
 <script>
 /* ── CONFIG ── */
-var MAKE_WEBHOOK        = 'https://hook.eu2.make.com/yxei7y7j2g4xf2ffj7txef783luxlpk2';
 var SUPABASE_URL        = 'https://wmegoygrancfwxagqskh.supabase.co';
 var SUPABASE_ANON_KEY   = 'sb_publishable_UHQNxVCjHJnFjssYwTiwcQ_3FYovX8I';
 var SURVEY_NICHE        = 'solar_and_battery';
@@ -1268,8 +1267,7 @@ function fv(id, test) {
   return ok;
 }
 
-/* ── SUBMIT - now actually sends to Make ── */
-/* ══ SUBMIT - triple dispatch (submit-lead + Make webhook + direct Supabase insert) ══ */
+/* ══ SUBMIT - dual dispatch (submit-lead + direct Supabase insert) ══ */
 window.submitForm = async function() {
   var ok = true;
   ok = fv('firstName', function(v){ return v.length > 1; }) && ok;
@@ -1331,12 +1329,6 @@ window.submitForm = async function() {
         },
         body: JSON.stringify(leadPayload)
       }).catch(function(e) { console.warn('submit-lead error:', e); }),
-
-      fetch(MAKE_WEBHOOK, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify(leadPayload)
-      }).catch(function(e) { console.warn('Make webhook error:', e); }),
 
       fetch(SUPABASE_URL + '/rest/v1/leads', {
         method:  'POST',
