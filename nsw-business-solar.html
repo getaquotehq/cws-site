@@ -670,6 +670,12 @@ footer .logo-text,.footer-brand .logo-text{color:#ffffff!important}
 footer .logo-text span,.footer-brand .logo-text span{color:#fcd435!important}
 </style>
 <script src="/lead-verify.js" data-alert defer></script>
+<style>
+.consent-wrap{display:flex;gap:11px;align-items:flex-start;margin:4px 0 16px;text-align:left}
+.consent-wrap input[type=checkbox]{width:20px;height:20px;flex-shrink:0;margin-top:2px;cursor:pointer}
+.consent-wrap label{font-size:0.84rem;line-height:1.6;cursor:pointer;margin:0;text-transform:none;letter-spacing:normal;font-weight:400}
+.consent-wrap a{text-decoration:underline;text-underline-offset:2px;color:inherit}
+</style>
 </head>
 <body>
 <!-- Google Tag Manager (noscript) -->
@@ -918,8 +924,13 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
           <div class="field-wrap">
             <label>Business Postcode</label>
-            <input type="text" id="postcode" placeholder="e.g. 2150" maxlength="4" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4);validateContact()">
+            <input type="text" id="postcode" placeholder="e.g. 2150" maxlength="4" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4);matchPostcode();validateContact()">
             <div class="err-msg" id="err-postcode">Enter a valid 4-digit postcode</div>
+          </div>
+
+          <div class="consent-wrap">
+            <input type="checkbox" id="consent" onchange="validateContact()">
+            <label for="consent">I agree to be contacted by <strong id="consentBuyerName">a pre-vetted CEC-accredited installer</strong> regarding my commercial solar site assessment. My details will be shared only with my matched installer. I've read the <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.</label>
           </div>
 
           <button class="btn-next" id="submitBtn" disabled onclick="submitForm()">
@@ -928,7 +939,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
           <div class="priv-note">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l3.09 6.26L22 8.27l-5 4.87 1.18 6.88L12 16.77l-6.18 3.25L7 13.14 2 8.27l6.91-1.01L12 1z"/></svg>
-            By submitting, you consent to a pre-vetted CEC-accredited commercial installer contacting you regarding your site assessment. 100% secure - your details are never shared beyond your matched installer.
+            100% secure - your details are never shared beyond your matched installer.
           </div>
 
           <button class="btn-back" style="margin-top:14px" onclick="goToStep(3,2)">
@@ -1156,7 +1167,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <script>
 var SUPABASE_URL        = 'https://wmegoygrancfwxagqskh.supabase.co';
 var SUPABASE_ANON_KEY   = 'sb_publishable_UHQNxVCjHJnFjssYwTiwcQ_3FYovX8I';
-var SURVEY_NICHE        = 'solar';
+var SURVEY_NICHE        = 'solar_and_battery';
 var SURVEY_SOURCE       = 'QUOTELEADS PPL';
 var SUBMIT_LEAD_URL     = SUPABASE_URL + '/functions/v1/submit-lead';
 var POSTCODE_LOOKUP_URL = SUPABASE_URL + '/functions/v1/postcode-lookup';
@@ -1231,7 +1242,32 @@ function validateContact() {
   var emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em);
   var phoneOk = normalizeAuMobile(ph) !== null;
   var postOk  = /^\d{4}$/.test(pc);
-  document.getElementById('submitBtn').disabled = !(fn && ln && emailOk && phoneOk && postOk);
+  document.getElementById('submitBtn').disabled = !(fn && ln && emailOk && phoneOk && postOk && document.getElementById('consent').checked);
+}
+
+/* ── CONSENT: name the installer who covers this postcode ──
+   The box is unticked if the name changes, so nobody agrees to one business
+   and gets sent to another. With no match the consent names nobody, and
+   Mission Control holds the lead for a person to place. */
+var GENERIC_BUYER = 'a pre-vetted CEC-accredited installer';
+var matchFor = '', matchWait = Promise.resolve();
+function setBuyer(name) {
+  var el = document.getElementById('consentBuyerName'), next = name || GENERIC_BUYER;
+  formData.matched_buyer = name || null;
+  if (el.textContent !== next) {
+    el.textContent = next;
+    document.getElementById('consent').checked = false;
+    validateContact();
+  }
+}
+function matchPostcode() {
+  var pc = document.getElementById('postcode').value.trim();
+  if (pc === matchFor) return;
+  matchFor = pc;
+  if (!/^\d{4}$/.test(pc)) { setBuyer(null); return; }
+  matchWait = fetch(POSTCODE_LOOKUP_URL + '?postcode=' + encodeURIComponent(pc) + '&niche=' + encodeURIComponent(SURVEY_NICHE))
+    .then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; })
+    .then(function(d){ if (matchFor === pc) setBuyer(d && d.buyer_name); });
 }
 
 function fv(id, test) {
@@ -1253,6 +1289,11 @@ window.submitForm = async function() {
   ok = fv('email',     function(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }) && ok;
   ok = fv('postcode',  function(v){ return /^\d{4}$/.test(v); }) && ok;
   if (!ok) return;
+  await matchWait;   // the name may still be loading; if it changes, the box unticks
+  if (!document.getElementById('consent').checked) return;
+
+  var consentText = 'I agree to be contacted by ' + (formData.matched_buyer || GENERIC_BUYER) +
+    ' regarding my commercial solar site assessment. My details will be shared only with my matched installer.';
 
   var fn  = document.getElementById('firstName').value.trim();
   var ln  = document.getElementById('lastName').value.trim();
@@ -1272,7 +1313,9 @@ window.submitForm = async function() {
     source:                SURVEY_SOURCE,
     page_type:             formData.page_type || 'commercial',
     is_decision_maker:     formData.is_decision_maker,
-    monthly_bill:          formData.monthly_electricity_bill || null
+    monthly_bill:          formData.monthly_electricity_bill || null,
+    matched_buyer:         formData.matched_buyer || null,
+    consent_text:          consentText
   };
 
   if (typeof fbq !== 'undefined') {
