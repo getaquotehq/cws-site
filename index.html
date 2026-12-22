@@ -568,6 +568,7 @@ footer{background:var(--navy);color:#fff;padding:72px 6vw 40px}
 footer .logo-text,.footer-brand .logo-text{color:#ffffff!important}
 footer .logo-text span,.footer-brand .logo-text span{color:#fcd435!important}
 </style>
+<script src="/lead-verify.js" data-alert defer></script>
 </head>
 <body>
 <!-- Google Tag Manager (noscript) -->
@@ -1320,7 +1321,7 @@ window.submitForm = async function() {
   try {
     await Promise.all([
 
-      fetch(SUBMIT_LEAD_URL, {
+      (window.leadFetch||fetch)(SUBMIT_LEAD_URL, {
         method:  'POST',
         headers: {
           'Content-Type':  'application/json',
